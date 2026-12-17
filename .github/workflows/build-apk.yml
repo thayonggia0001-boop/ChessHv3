@@ -1,0 +1,39 @@
+name: Build ChessHv3 APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Find project
+        run: |
+          if [ -f settings.gradle ]; then DIR=.; else
+            ZIP=$(ls *.zip | head -1)
+            mkdir -p work && unzip -q "$ZIP" -d work
+            DIR=$(dirname "$(find work -name settings.gradle | head -1)")
+          fi
+          echo "PROJECT_DIR=$DIR" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Build debug APK
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: gradle assembleDebug --stacktrace
+      - name: Collect APK
+        run: cp "$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk" ChessHv3Mobile.apk
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: chess-build-${{ github.run_number }}
+          name: ChessHv3 Mobile build ${{ github.run_number }}
+          files: ChessHv3Mobile.apk
+          
